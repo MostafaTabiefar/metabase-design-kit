@@ -1,0 +1,73 @@
+{
+  "kit": "metabase-design-kit/v1",
+  "name": "Sales overview",
+  "description": "Demo of the Metabase design kit on Metabase's Sample Database (synthetic shop data).",
+  "database": "Sample Database",
+  "collection_id": null,
+  "parameters": [
+    { "id": "date", "name": "Order date", "type": "date/all-options", "default": "past12months" },
+    { "id": "category", "name": "Category", "type": "string/=" }
+  ],
+  "tags": {
+    "date": { "type": "dimension", "field": "ORDERS.CREATED_AT", "widget-type": "date/all-options" },
+    "category": { "type": "dimension", "field": "PRODUCTS.CATEGORY", "widget-type": "string/=" }
+  },
+  "filters": { "date": "date", "category": "category" },
+  "rows": [
+    { "heading": "Are we on track?" },
+    { "cards": [
+      { "recipe": "kpi_trend", "key": "revenue", "name": "Revenue, last full month",
+        "description": "Sum of order totals including tax, in the last full month of the period, compared with the month before.",
+        "sql": "-- SQLite returns computed dates as text, so this takes the month's first order time (a real timestamp).\n-- On a real warehouse write date_trunc('month', created_at) AS month instead.\nSELECT ORDERS.CREATED_AT AS month, SUM(ORDERS.TOTAL) AS revenue, MIN(ORDERS.CREATED_AT) AS first_order\nFROM ORDERS JOIN PRODUCTS ON PRODUCTS.ID = ORDERS.PRODUCT_ID\nWHERE {{date}} AND {{category}}\nGROUP BY date(ORDERS.CREATED_AT, 'start of month') ORDER BY 1",
+        "date": "month", "value": "revenue", "format": { "style": "currency", "currency": "USD" } },
+      { "recipe": "kpi_trend", "key": "orders", "name": "Orders, last full month",
+        "description": "Number of orders in the last full month of the period, compared with the month before.",
+        "sql": "-- SQLite workaround, see the revenue card.\nSELECT ORDERS.CREATED_AT AS month, COUNT(*) AS orders, MIN(ORDERS.CREATED_AT) AS first_order\nFROM ORDERS JOIN PRODUCTS ON PRODUCTS.ID = ORDERS.PRODUCT_ID\nWHERE {{date}} AND {{category}}\nGROUP BY date(ORDERS.CREATED_AT, 'start of month') ORDER BY 1",
+        "date": "month", "value": "orders" },
+      { "recipe": "kpi", "key": "aov", "name": "Average order value",
+        "description": "Revenue divided by the number of orders, over the whole period.",
+        "sql": "SELECT SUM(ORDERS.TOTAL) / COUNT(*) AS aov\nFROM ORDERS JOIN PRODUCTS ON PRODUCTS.ID = ORDERS.PRODUCT_ID\nWHERE {{date}} AND {{category}}",
+        "value": "aov", "format": { "style": "currency", "currency": "USD", "decimals": 2 } },
+      { "recipe": "progress", "key": "plan", "name": "Revenue this year vs plan",
+        "description": "Revenue since 1 January of the current year, against a plan of $250,000 for the year. Not affected by the filters.",
+        "sql": "SELECT SUM(ORDERS.TOTAL) AS revenue\nFROM ORDERS\nWHERE strftime('%Y', ORDERS.CREATED_AT) = strftime('%Y', 'now') AND ORDERS.CREATED_AT <= datetime('now')",
+        "value": "revenue", "goal": 250000, "format": { "style": "currency", "currency": "USD" } }
+    ] },
+    { "heading": "How did it move, and where?" },
+    { "cards": [
+      { "recipe": "trend", "key": "revenue_by_month", "name": "Revenue by month vs monthly target",
+        "description": "Sum of order totals per calendar month. The dotted line is a monthly target of $20,000.",
+        "sql": "SELECT date(ORDERS.CREATED_AT, 'start of month') AS month, SUM(ORDERS.TOTAL) AS revenue\nFROM ORDERS JOIN PRODUCTS ON PRODUCTS.ID = ORDERS.PRODUCT_ID\nWHERE {{date}} AND {{category}}\nGROUP BY 1 ORDER BY 1",
+        "x": "month", "y": "revenue", "goal": 20000, "goal_label": "Monthly target", "titles": { "revenue": "Revenue" },
+        "format": { "style": "currency", "currency": "USD" }, "w": 14 },
+      { "recipe": "ranked", "key": "revenue_by_category", "name": "Revenue by category",
+        "description": "Sum of order totals per product category, largest first. The category filter does not apply here.",
+        "sql": "SELECT PRODUCTS.CATEGORY AS category, SUM(ORDERS.TOTAL) AS revenue\nFROM ORDERS JOIN PRODUCTS ON PRODUCTS.ID = ORDERS.PRODUCT_ID\nWHERE {{date}}\nGROUP BY 1 ORDER BY 2 DESC",
+        "category": "category", "value": "revenue", "format": { "style": "currency", "currency": "USD" } }
+    ] },
+    { "cards": [
+      { "recipe": "composition", "key": "orders_by_source", "name": "Share of orders by customer source, per quarter",
+        "description": "Orders per quarter, split by the channel through which the customer signed up. Each bar is 100%.",
+        "sql": "SELECT strftime('%Y', ORDERS.CREATED_AT) || ' Q' || ((CAST(strftime('%m', ORDERS.CREATED_AT) AS INTEGER) + 2) / 3) AS quarter, PEOPLE.SOURCE AS source, COUNT(*) AS orders\nFROM ORDERS JOIN PEOPLE ON PEOPLE.ID = ORDERS.USER_ID JOIN PRODUCTS ON PRODUCTS.ID = ORDERS.PRODUCT_ID\nWHERE {{date}} AND {{category}}\nGROUP BY 1, 2 ORDER BY 1, 2",
+        "x": "quarter", "series": "source", "value": "orders", "categories": ["Organic", "Google", "Facebook", "Twitter", "Affiliate"] },
+      { "recipe": "ranked", "key": "top_vendors", "name": "Top 8 vendors by revenue",
+        "description": "Sum of order totals per product vendor, top 8; the other vendors are not shown.",
+        "sql": "SELECT PRODUCTS.VENDOR AS vendor, SUM(ORDERS.TOTAL) AS revenue\nFROM ORDERS JOIN PRODUCTS ON PRODUCTS.ID = ORDERS.PRODUCT_ID\nWHERE {{date}} AND {{category}}\nGROUP BY 1 ORDER BY 2 DESC LIMIT 8",
+        "category": "vendor", "value": "revenue", "format": { "style": "currency", "currency": "USD" } }
+    ] },
+    { "heading": "Which products?" },
+    { "cards": [
+      { "recipe": "table", "key": "products", "name": "Products by revenue",
+        "description": "One row per product: orders, revenue and the average review rating. Ratings below 3 are marked.",
+        "sql": "SELECT PRODUCTS.TITLE AS product, PRODUCTS.CATEGORY AS category, COUNT(*) AS orders, SUM(ORDERS.TOTAL) AS revenue, ROUND(PRODUCTS.RATING, 1) AS rating\nFROM ORDERS JOIN PRODUCTS ON PRODUCTS.ID = ORDERS.PRODUCT_ID\nWHERE {{date}} AND {{category}}\nGROUP BY PRODUCTS.ID ORDER BY revenue DESC LIMIT 50",
+        "columns": [
+          { "name": "product", "title": "Product" },
+          { "name": "category", "title": "Category" },
+          { "name": "orders", "title": "Orders", "format": { "style": "number" } },
+          { "name": "revenue", "title": "Revenue", "format": { "style": "currency", "currency": "USD" }, "bar": true },
+          { "name": "rating", "title": "Rating", "format": { "style": "number", "decimals": 1 } }
+        ],
+        "status": [ { "column": "rating", "operator": "<", "value": 3, "state": "bad" } ] }
+    ] }
+  ]
+}

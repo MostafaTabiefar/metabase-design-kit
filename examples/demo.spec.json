@@ -1,0 +1,585 @@
+{
+  "spec": "metabase-dashboard-spec/v1",
+  "name": "Sales overview",
+  "description": "Demo of the Metabase design kit on Metabase's Sample Database (synthetic shop data).",
+  "database": "Sample Database",
+  "collection_id": null,
+  "width": "full",
+  "auto_apply_filters": true,
+  "parameters": [
+    {
+      "id": "date",
+      "name": "Order date",
+      "type": "date/all-options",
+      "default": "past12months"
+    },
+    {
+      "id": "category",
+      "name": "Category",
+      "type": "string/="
+    }
+  ],
+  "cards": [
+    {
+      "key": "heading_main_0",
+      "heading": "Are we on track?",
+      "layout": {
+        "col": 0,
+        "row": 0,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "key": "revenue",
+      "name": "Revenue, last full month",
+      "description": "Sum of order totals including tax, in the last full month of the period, compared with the month before.",
+      "display": "smartscalar",
+      "sql": "-- SQLite returns computed dates as text, so this takes the month's first order time (a real timestamp).\n-- On a real warehouse write date_trunc('month', created_at) AS month instead.\nSELECT ORDERS.CREATED_AT AS month, SUM(ORDERS.TOTAL) AS revenue, MIN(ORDERS.CREATED_AT) AS first_order\nFROM ORDERS JOIN PRODUCTS ON PRODUCTS.ID = ORDERS.PRODUCT_ID\nWHERE {{date}} AND {{category}}\nGROUP BY date(ORDERS.CREATED_AT, 'start of month') ORDER BY 1",
+      "template_tags": {
+        "date": {
+          "type": "dimension",
+          "field": "ORDERS.CREATED_AT",
+          "widget-type": "date/all-options"
+        },
+        "category": {
+          "type": "dimension",
+          "field": "PRODUCTS.CATEGORY",
+          "widget-type": "string/="
+        }
+      },
+      "filters": {
+        "date": "date",
+        "category": "category"
+      },
+      "visualization_settings": {
+        "scalar.field": "revenue",
+        "scalar.comparisons": [
+          {
+            "id": "previous",
+            "type": "previousPeriod"
+          }
+        ],
+        "scalar.compact_primary_number": true,
+        "scalar.switch_positive_negative": false,
+        "column_settings": {
+          "[\"name\",\"revenue\"]": {
+            "number_style": "currency",
+            "currency": "USD",
+            "currency_style": "symbol",
+            "decimals": 0
+          },
+          "[\"name\",\"month\"]": {
+            "time_enabled": null
+          }
+        }
+      },
+      "layout": {
+        "col": 0,
+        "row": 1,
+        "w": 6,
+        "h": 3
+      }
+    },
+    {
+      "key": "orders",
+      "name": "Orders, last full month",
+      "description": "Number of orders in the last full month of the period, compared with the month before.",
+      "display": "smartscalar",
+      "sql": "-- SQLite workaround, see the revenue card.\nSELECT ORDERS.CREATED_AT AS month, COUNT(*) AS orders, MIN(ORDERS.CREATED_AT) AS first_order\nFROM ORDERS JOIN PRODUCTS ON PRODUCTS.ID = ORDERS.PRODUCT_ID\nWHERE {{date}} AND {{category}}\nGROUP BY date(ORDERS.CREATED_AT, 'start of month') ORDER BY 1",
+      "template_tags": {
+        "date": {
+          "type": "dimension",
+          "field": "ORDERS.CREATED_AT",
+          "widget-type": "date/all-options"
+        },
+        "category": {
+          "type": "dimension",
+          "field": "PRODUCTS.CATEGORY",
+          "widget-type": "string/="
+        }
+      },
+      "filters": {
+        "date": "date",
+        "category": "category"
+      },
+      "visualization_settings": {
+        "scalar.field": "orders",
+        "scalar.comparisons": [
+          {
+            "id": "previous",
+            "type": "previousPeriod"
+          }
+        ],
+        "scalar.compact_primary_number": true,
+        "scalar.switch_positive_negative": false,
+        "column_settings": {
+          "[\"name\",\"orders\"]": {
+            "number_style": "decimal",
+            "decimals": 0
+          },
+          "[\"name\",\"month\"]": {
+            "time_enabled": null
+          }
+        }
+      },
+      "layout": {
+        "col": 6,
+        "row": 1,
+        "w": 6,
+        "h": 3
+      }
+    },
+    {
+      "key": "aov",
+      "name": "Average order value",
+      "description": "Revenue divided by the number of orders, over the whole period.",
+      "display": "scalar",
+      "sql": "SELECT SUM(ORDERS.TOTAL) / COUNT(*) AS aov\nFROM ORDERS JOIN PRODUCTS ON PRODUCTS.ID = ORDERS.PRODUCT_ID\nWHERE {{date}} AND {{category}}",
+      "template_tags": {
+        "date": {
+          "type": "dimension",
+          "field": "ORDERS.CREATED_AT",
+          "widget-type": "date/all-options"
+        },
+        "category": {
+          "type": "dimension",
+          "field": "PRODUCTS.CATEGORY",
+          "widget-type": "string/="
+        }
+      },
+      "filters": {
+        "date": "date",
+        "category": "category"
+      },
+      "visualization_settings": {
+        "scalar.field": "aov",
+        "column_settings": {
+          "[\"name\",\"aov\"]": {
+            "number_style": "currency",
+            "currency": "USD",
+            "currency_style": "symbol",
+            "decimals": 2
+          }
+        }
+      },
+      "layout": {
+        "col": 12,
+        "row": 1,
+        "w": 6,
+        "h": 3
+      }
+    },
+    {
+      "key": "plan",
+      "name": "Revenue this year vs plan",
+      "description": "Revenue since 1 January of the current year, against a plan of $250,000 for the year. Not affected by the filters.",
+      "display": "progress",
+      "sql": "SELECT SUM(ORDERS.TOTAL) AS revenue\nFROM ORDERS\nWHERE strftime('%Y', ORDERS.CREATED_AT) = strftime('%Y', 'now') AND ORDERS.CREATED_AT <= datetime('now')",
+      "visualization_settings": {
+        "progress.value": "revenue",
+        "progress.goal": 250000,
+        "progress.color": "#338ced",
+        "column_settings": {
+          "[\"name\",\"revenue\"]": {
+            "number_style": "currency",
+            "currency": "USD",
+            "currency_style": "symbol",
+            "decimals": 0
+          }
+        }
+      },
+      "layout": {
+        "col": 18,
+        "row": 1,
+        "w": 6,
+        "h": 3
+      }
+    },
+    {
+      "key": "heading_main_2",
+      "heading": "How did it move, and where?",
+      "layout": {
+        "col": 0,
+        "row": 4,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "key": "revenue_by_month",
+      "name": "Revenue by month vs monthly target",
+      "description": "Sum of order totals per calendar month. The dotted line is a monthly target of $20,000.",
+      "display": "line",
+      "sql": "SELECT date(ORDERS.CREATED_AT, 'start of month') AS month, SUM(ORDERS.TOTAL) AS revenue\nFROM ORDERS JOIN PRODUCTS ON PRODUCTS.ID = ORDERS.PRODUCT_ID\nWHERE {{date}} AND {{category}}\nGROUP BY 1 ORDER BY 1",
+      "template_tags": {
+        "date": {
+          "type": "dimension",
+          "field": "ORDERS.CREATED_AT",
+          "widget-type": "date/all-options"
+        },
+        "category": {
+          "type": "dimension",
+          "field": "PRODUCTS.CATEGORY",
+          "widget-type": "string/="
+        }
+      },
+      "filters": {
+        "date": "date",
+        "category": "category"
+      },
+      "visualization_settings": {
+        "graph.y_axis.auto_split": false,
+        "graph.x_axis.labels_enabled": false,
+        "graph.y_axis.labels_enabled": false,
+        "graph.label_value_formatting": "compact",
+        "graph.dimensions": [
+          "month"
+        ],
+        "graph.metrics": [
+          "revenue"
+        ],
+        "series_settings": {
+          "revenue": {
+            "color": "#338ced",
+            "display": "line",
+            "line.style": "solid",
+            "line.size": "M",
+            "line.marker_enabled": false,
+            "title": "Revenue"
+          }
+        },
+        "graph.show_goal": true,
+        "graph.goal_value": 20000,
+        "graph.goal_label": "Monthly target",
+        "column_settings": {
+          "[\"name\",\"revenue\"]": {
+            "number_style": "currency",
+            "currency": "USD",
+            "currency_style": "symbol"
+          }
+        }
+      },
+      "layout": {
+        "col": 0,
+        "row": 5,
+        "w": 14,
+        "h": 7
+      }
+    },
+    {
+      "key": "revenue_by_category",
+      "name": "Revenue by category",
+      "description": "Sum of order totals per product category, largest first. The category filter does not apply here.",
+      "display": "row",
+      "sql": "SELECT PRODUCTS.CATEGORY AS category, SUM(ORDERS.TOTAL) AS revenue\nFROM ORDERS JOIN PRODUCTS ON PRODUCTS.ID = ORDERS.PRODUCT_ID\nWHERE {{date}}\nGROUP BY 1 ORDER BY 2 DESC",
+      "template_tags": {
+        "date": {
+          "type": "dimension",
+          "field": "ORDERS.CREATED_AT",
+          "widget-type": "date/all-options"
+        }
+      },
+      "filters": {
+        "date": "date"
+      },
+      "visualization_settings": {
+        "graph.y_axis.auto_split": false,
+        "graph.x_axis.labels_enabled": false,
+        "graph.y_axis.labels_enabled": false,
+        "graph.label_value_formatting": "compact",
+        "graph.dimensions": [
+          "category"
+        ],
+        "graph.metrics": [
+          "revenue"
+        ],
+        "series_settings": {
+          "revenue": {
+            "color": "#338ced"
+          }
+        },
+        "graph.show_values": true,
+        "graph.y_axis.unpin_from_zero": false,
+        "column_settings": {
+          "[\"name\",\"revenue\"]": {
+            "number_style": "currency",
+            "currency": "USD",
+            "currency_style": "symbol"
+          }
+        }
+      },
+      "layout": {
+        "col": 14,
+        "row": 5,
+        "w": 10,
+        "h": 7
+      }
+    },
+    {
+      "key": "orders_by_source",
+      "name": "Share of orders by customer source, per quarter",
+      "description": "Orders per quarter, split by the channel through which the customer signed up. Each bar is 100%.",
+      "display": "bar",
+      "sql": "SELECT strftime('%Y', ORDERS.CREATED_AT) || ' Q' || ((CAST(strftime('%m', ORDERS.CREATED_AT) AS INTEGER) + 2) / 3) AS quarter, PEOPLE.SOURCE AS source, COUNT(*) AS orders\nFROM ORDERS JOIN PEOPLE ON PEOPLE.ID = ORDERS.USER_ID JOIN PRODUCTS ON PRODUCTS.ID = ORDERS.PRODUCT_ID\nWHERE {{date}} AND {{category}}\nGROUP BY 1, 2 ORDER BY 1, 2",
+      "template_tags": {
+        "date": {
+          "type": "dimension",
+          "field": "ORDERS.CREATED_AT",
+          "widget-type": "date/all-options"
+        },
+        "category": {
+          "type": "dimension",
+          "field": "PRODUCTS.CATEGORY",
+          "widget-type": "string/="
+        }
+      },
+      "filters": {
+        "date": "date",
+        "category": "category"
+      },
+      "visualization_settings": {
+        "graph.y_axis.auto_split": false,
+        "graph.x_axis.labels_enabled": false,
+        "graph.y_axis.labels_enabled": false,
+        "graph.label_value_formatting": "compact",
+        "graph.dimensions": [
+          "quarter",
+          "source"
+        ],
+        "graph.metrics": [
+          "orders"
+        ],
+        "stackable.stack_type": "normalized",
+        "series_settings": {
+          "Organic": {
+            "color": "#338ced"
+          },
+          "Google": {
+            "color": "#e76624"
+          },
+          "Facebook": {
+            "color": "#00a888"
+          },
+          "Twitter": {
+            "color": "#c28300"
+          },
+          "Affiliate": {
+            "color": "#e24d8b"
+          }
+        },
+        "graph.series_order_dimension": "source",
+        "graph.series_order": [
+          {
+            "key": "Organic",
+            "name": "Organic",
+            "color": "#338ced",
+            "enabled": true
+          },
+          {
+            "key": "Google",
+            "name": "Google",
+            "color": "#e76624",
+            "enabled": true
+          },
+          {
+            "key": "Facebook",
+            "name": "Facebook",
+            "color": "#00a888",
+            "enabled": true
+          },
+          {
+            "key": "Twitter",
+            "name": "Twitter",
+            "color": "#c28300",
+            "enabled": true
+          },
+          {
+            "key": "Affiliate",
+            "name": "Affiliate",
+            "color": "#e24d8b",
+            "enabled": true
+          }
+        ],
+        "column_settings": {
+          "[\"name\",\"orders\"]": {
+            "number_style": "decimal"
+          }
+        }
+      },
+      "layout": {
+        "col": 0,
+        "row": 12,
+        "w": 12,
+        "h": 7
+      }
+    },
+    {
+      "key": "top_vendors",
+      "name": "Top 8 vendors by revenue",
+      "description": "Sum of order totals per product vendor, top 8; the other vendors are not shown.",
+      "display": "row",
+      "sql": "SELECT PRODUCTS.VENDOR AS vendor, SUM(ORDERS.TOTAL) AS revenue\nFROM ORDERS JOIN PRODUCTS ON PRODUCTS.ID = ORDERS.PRODUCT_ID\nWHERE {{date}} AND {{category}}\nGROUP BY 1 ORDER BY 2 DESC LIMIT 8",
+      "template_tags": {
+        "date": {
+          "type": "dimension",
+          "field": "ORDERS.CREATED_AT",
+          "widget-type": "date/all-options"
+        },
+        "category": {
+          "type": "dimension",
+          "field": "PRODUCTS.CATEGORY",
+          "widget-type": "string/="
+        }
+      },
+      "filters": {
+        "date": "date",
+        "category": "category"
+      },
+      "visualization_settings": {
+        "graph.y_axis.auto_split": false,
+        "graph.x_axis.labels_enabled": false,
+        "graph.y_axis.labels_enabled": false,
+        "graph.label_value_formatting": "compact",
+        "graph.dimensions": [
+          "vendor"
+        ],
+        "graph.metrics": [
+          "revenue"
+        ],
+        "series_settings": {
+          "revenue": {
+            "color": "#338ced"
+          }
+        },
+        "graph.show_values": true,
+        "graph.y_axis.unpin_from_zero": false,
+        "column_settings": {
+          "[\"name\",\"revenue\"]": {
+            "number_style": "currency",
+            "currency": "USD",
+            "currency_style": "symbol"
+          }
+        }
+      },
+      "layout": {
+        "col": 12,
+        "row": 12,
+        "w": 12,
+        "h": 7
+      }
+    },
+    {
+      "key": "heading_main_5",
+      "heading": "Which products?",
+      "layout": {
+        "col": 0,
+        "row": 19,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "key": "products",
+      "name": "Products by revenue",
+      "description": "One row per product: orders, revenue and the average review rating. Ratings below 3 are marked.",
+      "display": "table",
+      "sql": "SELECT PRODUCTS.TITLE AS product, PRODUCTS.CATEGORY AS category, COUNT(*) AS orders, SUM(ORDERS.TOTAL) AS revenue, ROUND(PRODUCTS.RATING, 1) AS rating\nFROM ORDERS JOIN PRODUCTS ON PRODUCTS.ID = ORDERS.PRODUCT_ID\nWHERE {{date}} AND {{category}}\nGROUP BY PRODUCTS.ID ORDER BY revenue DESC LIMIT 50",
+      "template_tags": {
+        "date": {
+          "type": "dimension",
+          "field": "ORDERS.CREATED_AT",
+          "widget-type": "date/all-options"
+        },
+        "category": {
+          "type": "dimension",
+          "field": "PRODUCTS.CATEGORY",
+          "widget-type": "string/="
+        }
+      },
+      "filters": {
+        "date": "date",
+        "category": "category"
+      },
+      "visualization_settings": {
+        "table.columns": [
+          {
+            "name": "product",
+            "enabled": true
+          },
+          {
+            "name": "category",
+            "enabled": true
+          },
+          {
+            "name": "orders",
+            "enabled": true
+          },
+          {
+            "name": "revenue",
+            "enabled": true
+          },
+          {
+            "name": "rating",
+            "enabled": true
+          }
+        ],
+        "column_settings": {
+          "[\"name\",\"product\"]": {
+            "column_title": "Product"
+          },
+          "[\"name\",\"category\"]": {
+            "column_title": "Category"
+          },
+          "[\"name\",\"orders\"]": {
+            "number_style": "decimal",
+            "decimals": 0,
+            "column_title": "Orders"
+          },
+          "[\"name\",\"revenue\"]": {
+            "number_style": "currency",
+            "currency": "USD",
+            "currency_style": "symbol",
+            "decimals": 0,
+            "column_title": "Revenue",
+            "show_mini_bar": true
+          },
+          "[\"name\",\"rating\"]": {
+            "number_style": "decimal",
+            "decimals": 1,
+            "column_title": "Rating"
+          }
+        },
+        "table.column_formatting": [
+          {
+            "columns": [
+              "rating"
+            ],
+            "type": "single",
+            "operator": "<",
+            "value": 3,
+            "color": "#dc3c3d",
+            "highlight_row": false
+          }
+        ],
+        "table.pagination": true
+      },
+      "layout": {
+        "col": 0,
+        "row": 20,
+        "w": 24,
+        "h": 9
+      }
+    },
+    {
+      "key": "definitions_main",
+      "text": "**Definitions**\n\n**Revenue, last full month:** Sum of order totals including tax, in the last full month of the period, compared with the month before.  \n**Orders, last full month:** Number of orders in the last full month of the period, compared with the month before.  \n**Average order value:** Revenue divided by the number of orders, over the whole period.  \n**Revenue this year vs plan:** Revenue since 1 January of the current year, against a plan of $250,000 for the year. Not affected by the filters.  \n**Revenue by month vs monthly target:** Sum of order totals per calendar month. The dotted line is a monthly target of $20,000.  \n**Revenue by category:** Sum of order totals per product category, largest first. The category filter does not apply here.  \n**Share of orders by customer source, per quarter:** Orders per quarter, split by the channel through which the customer signed up. Each bar is 100%.  \n**Top 8 vendors by revenue:** Sum of order totals per product vendor, top 8; the other vendors are not shown.  \n**Products by revenue:** One row per product: orders, revenue and the average review rating. Ratings below 3 are marked.",
+      "layout": {
+        "col": 0,
+        "row": 29,
+        "w": 24,
+        "h": 7
+      }
+    }
+  ]
+}

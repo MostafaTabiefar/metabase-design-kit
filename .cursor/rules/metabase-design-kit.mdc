@@ -1,0 +1,8 @@
+---
+description: Metabase design kit - project rules
+alwaysApply: true
+---
+
+Follow AGENTS.md at the repository root. It is the single source of truth for every AI tool in this repository. Use the recipes and tokens for every card; dashboards reach Metabase only through the metabase-dashboard-workflow repository.
+
+@AGENTS.md

@@ -1,0 +1,13 @@
+# secrets
+.env
+.env.*
+.claude/settings.local.json
+# real designs, SQL and screenshots
+work/
+*.png
+!assets/**/*.png
+# build and tool output
+node_modules/
+*.log
+*.zip
+*.tmp

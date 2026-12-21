@@ -1,0 +1,24 @@
+# GitHub Pages settings. Used only when Pages is turned on for this repository
+# (Settings -> Pages -> Deploy from branch: main, / (root)).
+title: Metabase Design Kit
+tagline: "Dashboards That Read Well in Light and Dark"
+description: >-
+  A design system for Metabase dashboards: colour tokens checked for light and
+  dark mode and colour blindness, design standards, one recipe per kind of
+  question, a 24-column layout builder and a design lint. Works with any AI agent
+  and with the metabase-dashboard-workflow repository.
+lang: en
+defaults:
+  - scope:
+      path: ""
+    values:
+      image: /assets/screenshots/demo-light.png
+include:
+  - .claude
+  - .agents
+theme: jekyll-theme-cayman
+plugins:
+  - jekyll-seo-tag
+  - jekyll-sitemap
+kramdown:
+  parse_block_html: true
