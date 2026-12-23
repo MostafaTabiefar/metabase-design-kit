@@ -1,4 +1,4 @@
 interface:
   display_name: "Metabase Design Kit"
-  short_description: "Design Metabase dashboards with checked colours, recipes and a 24-column layout"
+  short_description: "Design Metabase dashboards with checked recipes"
   default_prompt: "Use $metabase-design-kit to design this Metabase dashboard and build a spec that passes the design lint."
